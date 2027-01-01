@@ -95,7 +95,7 @@ extension SystemProcesses {
         var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(size) / MemoryLayout<proc_fdinfo>.stride)
         let got = proc_pidinfo(key.pid, PROC_PIDLISTFDS, 0, &fds, size)
         var found: [String: Bool] = [:]
-        for fd in fds.prefix(max(0, Int(got)) / MemoryLayout<proc_fdinfo>.stride).prefix(20_000) where fd.proc_fdtype == UInt32(PROX_FDTYPE_VNODE) {
+        for fd in fds.prefix(min(20_000, max(0, Int(got)) / MemoryLayout<proc_fdinfo>.stride)) where fd.proc_fdtype == UInt32(PROX_FDTYPE_VNODE) {
             var v = vnode_fdinfowithpath()
             let want = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
             guard proc_pidfdinfo(key.pid, fd.proc_fd, PROC_PIDFDVNODEPATHINFO, &v, want) == want,
