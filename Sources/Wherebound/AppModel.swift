@@ -13,13 +13,14 @@ enum Paths {
     static let history = support.appendingPathComponent("history.sqlite")
     static let signers = support.appendingPathComponent("signers.json")
     static let profiles = support.appendingPathComponent("profiles.json")
+    static let sharing = support.appendingPathComponent("sharing")
     static let owners = support.appendingPathComponent("ip2asn-combined.tsv.gz")
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case live = "Live", look = "Worth a look", history = "History", blocked = "Blocked"
+    case live = "Live", look = "Worth a look", history = "History", blocked = "Blocked", sharing = "Data sharing"
     var id: String { rawValue }
-    var icon: String { switch self { case .live: "dot.radiowaves.up.forward"; case .look: "eye"; case .history: "clock"; case .blocked: "hand.raised" } }
+    var icon: String { switch self { case .live: "dot.radiowaves.up.forward"; case .look: "eye"; case .history: "clock"; case .blocked: "hand.raised"; case .sharing: "person.badge.shield.checkmark" } }
 }
 
 enum HistoryTab: String, CaseIterable, Identifiable { case session = "Since Wherebound opened", saved = "Saved", report = "Weekly report"; var id: String { rawValue } }
@@ -116,10 +117,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var alerts = AlertSettings()
     @Published private(set) var visits: [Visit] = []
     @Published var undo: UndoBlock?
+    let sharing: SharingModel
     private var latest = Snapshot()
     private var lastStatusCheck = 0.0
 
     init(sample: Bool) {
+        sharing = SharingModel(sample: sample)
         if sample {
             collector = nil; engine = nil; recorder = nil
             listFile = Paths.support.appendingPathComponent("blocked.txt")
@@ -132,6 +135,7 @@ final class AppModel: ObservableObject {
             regroup()
             selection = Sample.selected
             if CommandLine.arguments.contains("--blocked") { page = .blocked }
+            if CommandLine.arguments.contains("--sharing") { page = .sharing }
             if CommandLine.arguments.contains("--saved") { page = .history; historyTab = .saved; visits = Sample.visits }
             if CommandLine.arguments.contains("--report") { page = .history; historyTab = .report; report = Sample.report }
             profiles = Sample.profiles; profile = profiles[0]
@@ -298,10 +302,10 @@ final class AppModel: ObservableObject {
         var c = c; c.process = d; return c
     }
 
-    func stop() { collector?.stop(); admin.stop(); recorder?.finish() }
+    func stop() { collector?.stop(); admin.stop(); sharing.stop(); recorder?.finish() }
 
-    /// Alerts and timed blocks need Wherebound to go on without its window.
-    var worksWithoutWindow: Bool { alerts.on || aegidaOn || entries.contains(where: \.isTimed) }
+    /// Alerts, timed blocks and the protected browser need Wherebound to go on without its window.
+    var worksWithoutWindow: Bool { alerts.on || sharing.state != .off || aegidaOn || entries.contains(where: \.isTimed) }
 
     // MARK: Saved history and alerts
 

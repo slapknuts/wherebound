@@ -50,7 +50,7 @@ Select a connection to see the script, full command, working folder, program fil
 
 Each connection gets a likely purpose, such as software update, sync, telemetry or AI service, with a confidence and the reasons. It is a judgement, not a fact. When too little is known it says Unknown.
 
-It comes from fixed rules in [purpose-rules.json](Sources/WhereboundCore/purpose-rules.json), which you can read and edit, then rebuild. They look at the destination name, app, program, command words, port, protocol, who signed the program, how much was sent, and how regular the contact is. Wherebound reads only the unencrypted opening of a connection. It never decrypts HTTPS, installs no certificate and uses no proxy.
+It comes from fixed rules in [purpose-rules.json](Sources/WhereboundCore/purpose-rules.json), which you can read and edit, then rebuild. They look at the destination name, app, program, command words, port, protocol, who signed the program, how much was sent, and how regular the contact is. Wherebound reads only the unencrypted opening of a connection. It doesn't decrypt HTTPS. Only [Data sharing](#data-sharing-optional-off-by-default) does, in its own browser window, if you start it.
 
 **Worth a look** lists connections where at least two odd things come together, for example an unsigned program in a temporary folder, or a login sent without encryption. That is not proof of a problem, and nothing is blocked for you. "This is expected" stops listing that app with that destination.
 
@@ -94,6 +94,35 @@ Leave the file where it is. macOS does not let LuLu read lists on the Desktop or
 Create an app password in the Pi-hole's web settings, then enter its address and that password. The password goes in your keychain. If the Pi-hole made its own certificate, compare the fingerprint before you trust it. Wherebound tags its entries, and changes only entries with this Mac's tag. "Look for it" asks only `pi.hole` and this Mac's own DNS servers.
 
 Blocks can end by themselves: after an hour, tomorrow, at the next restart, or at a time you set. Wherebound has to be open to end one. If it is closed then, the block ends the next time you open Wherebound. Each block can be undone for 15 seconds and removed at any time.
+
+## Data sharing (optional, off by default)
+
+When you pick "Only necessary" on a website, this holds the site to it. It uses [mitmproxy](https://mitmproxy.org), a free program you install yourself (`brew install mitmproxy`), and needs Chrome, Brave, Edge, Vivaldi or Chromium.
+
+1. On the Data sharing page, add a site and click Start.
+2. Open the protected browser window and use the site there. Make your privacy choice as usual.
+3. See what the site sent beyond your choice. When that looks right, switch from "Only show it" to "Block it".
+
+| Part | What it does |
+|---|---|
+| Your choice | Read from the record OneTrust, Cookiebot or an IAB TCF v2 banner saves. If there is none, what the site tells Google about your choice. You can also set it yourself for each site. Until a choice is seen, only necessary is allowed. |
+| Beyond it | Requests from that site to companies on a [hand-written list](Sources/WhereboundCore/sharing-companies.json) of advertising and analytics services, and Google Analytics sent through the site's own server, are blocked. |
+| Within it | Email addresses, phone numbers, names and postal addresses are taken out of requests to companies you do allow. You can turn that off. |
+
+**What is decrypted:** only the sites you add and the listed companies, and only in the protected window. All other sites pass through still encrypted. Don't add your bank, health or password sites. Your normal browser, other apps, the system proxy settings and your keychain are not touched. The key is made on this Mac, and only the protected window trusts it.
+
+What it can't do:
+- It covers only that browser window, not Safari, your normal browser or other apps.
+- Companies that aren't on the list get through, and so does what a site passes on from its own servers.
+- It can't read every banner. Set the choice yourself for those sites.
+- A new choice counts from the site's next request, so trackers that load in the same moment are judged by the old one.
+- If a page hides where a request came from, the request is let through and counted.
+- Personal details are found by common names and formats. Unusual, scrambled or binary data can slip by, and is marked "could not be read" where that is known.
+- Video calls in that window can connect without the proxy.
+- The browser shows a warning about an unsupported command-line flag. That flag is how only this window trusts the key.
+- These connections show up in Wherebound and LuLu as mitmdump, not as the browser.
+
+If Wherebound or mitmproxy stops, the protected window has no connection instead of an unprotected one.
 
 ## Saved history
 
@@ -166,7 +195,7 @@ Aegida is a separate security console. If you run one, Wherebound can send it th
 
 ## Privacy
 
-Wherebound sends nothing about your connections anywhere, unless you connect Aegida. Commands, paths, open files and anything read from packets stay in memory and are never saved or logged, and environment variables are never kept or shown. Saved in `~/Library/Application Support/Wherebound`: your blocks, the history described above, the owner table, and the connections you marked as expected (app name, destination and a hash of the program path), your profiles, and the signer of each program seen (app name, signer and a hash of the path). A Pi-hole password or Aegida key is kept in your keychain. Reverse lookups, which contain the addresses, go to your normal DNS server.
+Wherebound sends nothing about your connections anywhere, unless you connect Aegida. Commands, paths, open files and anything read from packets stay in memory and are never saved or logged, and environment variables are never kept or shown. The Data sharing results stay in memory too. Saved in `~/Library/Application Support/Wherebound`: the sites you added to Data sharing, its key and the protected browser's own profile, your blocks, the history described above, the owner table, and the connections you marked as expected (app name, destination and a hash of the program path), your profiles, and the signer of each program seen (app name, signer and a hash of the path). A Pi-hole password or Aegida key is kept in your keychain. Reverse lookups, which contain the addresses, go to your normal DNS server.
 
 Early test versions had another name and kept their data in a folder called `Outbound`. If that folder is there, Wherebound goes on using it in place, so a blocker set to its list keeps working.
 

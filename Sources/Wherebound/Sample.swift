@@ -67,4 +67,15 @@ enum Sample {
                                       critical: Hostname.criticalReason("login.tailscale.com"))
     static let selected = live[0].id
     static let entries = [BlockEntry(target: .name("tracker.example.net"), addresses: ["198.51.100.90"], created: Date(), confirmedCritical: false)]
+    static let sharing: SharingPolicy = {
+        var p = SharingPolicy()
+        p.block = true
+        p.sites = ["example.com": .init(), "example.org": .init(allow: [.analytics])]
+        return p
+    }()
+    static let sharingLog = SharingLog(rows: [
+        .init(site: "example.com", company: "ads.example.net", kind: .ads, action: .blocked, why: .choice, count: 14, last: now),
+        .init(site: "example.com", company: "stats.example.net", kind: .analytics, action: .blocked, why: .choice, count: 6, last: now - 5),
+        .init(site: "example.org", company: "stats.example.net", kind: .analytics, action: .cleaned, why: .set, count: 3, last: now - 60),
+    ], choices: ["example.com": []])
 }
