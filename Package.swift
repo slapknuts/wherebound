@@ -13,7 +13,7 @@ let package = Package(
         .target(name: "CHelper", linkerSettings: [.linkedLibrary("bsm"), .linkedLibrary("sandbox")]),
         .target(name: "Privileged", dependencies: ["CHelper"]),
         .executableTarget(name: "WhereboundHelper", dependencies: ["Privileged"]),
-        .target(name: "WhereboundCore", dependencies: ["CSystem", "Privileged"], resources: [.embedInCode("purpose-rules.json")]),
+        .target(name: "WhereboundCore", dependencies: ["CSystem", "Privileged"], resources: [.embedInCode("purpose-rules.json"), .embedInCode("sharing-companies.json"), .embedInCode("sharing_filter.py")]),
         .executableTarget(name: "Wherebound", dependencies: ["WhereboundCore"]),
         .testTarget(name: "WhereboundCoreTests", dependencies: ["WhereboundCore", "Privileged", "WhereboundHelper"]),
     ]

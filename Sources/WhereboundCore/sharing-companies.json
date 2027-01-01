@@ -1,0 +1,4 @@
+{
+  "ads": ["doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "amazon-adsystem.com", "adnxs.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com", "adsrvr.org", "bidswitch.net", "moatads.com", "ads-twitter.com", "applovin.com", "appsflyer.com", "adjust.com", "branch.io", "connect.facebook.net", "bat.bing.com", "quantserve.com", "demdex.net", "analytics.tiktok.com", "px.ads.linkedin.com", "snap.licdn.com", "tr.snapchat.com", "ct.pinterest.com"],
+  "analytics": ["google-analytics.com", "analytics.google.com", "segment.io", "segment.com", "mixpanel.com", "amplitude.com", "posthog.com", "browser-intake-datadoghq.com", "nr-data.net", "hotjar.com", "clarity.ms", "scorecardresearch.com", "fullstory.com", "sentry.io", "bugsnag.com", "heapanalytics.com", "mouseflow.com", "crazyegg.com", "hs-analytics.net", "matomo.cloud"]
+}

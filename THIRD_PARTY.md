@@ -9,9 +9,11 @@ Wherebound has no package dependencies. It uses libraries that come with macOS, 
 | Company table | [iptoasn.com](https://iptoasn.com) | PDDL 1.0 (public domain) | Downloaded by the user, not included here |
 | JA4 TLS client fingerprint | [FoxIO](https://github.com/FoxIO-LLC/ja4) | BSD 3-Clause, text below | The method, written anew here. Nothing else from JA4+ is used. |
 
-The purpose rules and the list of shared domain endings were written by hand for Wherebound.
+The purpose rules, the list of advertising and analytics companies and the list of shared domain endings were written by hand for Wherebound.
 
-LuLu, Pi-hole, Little Snitch, Ollama and Aegida are separate programs. Wherebound works with them through their files or interfaces and includes none of their code.
+LuLu, Pi-hole, mitmproxy, Little Snitch, Ollama and Aegida are separate programs. Wherebound works with them through their files or interfaces and includes none of their code.
+
+Data sharing runs [mitmproxy](https://github.com/mitmproxy/mitmproxy) (MIT License, Copyright (c) 2013 Aldo Cortesi), which the user installs. Wherebound's filter for it uses its add-on interface.
 
 ## JA4 license
 

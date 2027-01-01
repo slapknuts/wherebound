@@ -67,4 +67,23 @@ enum Sample {
                                       critical: Hostname.criticalReason("login.tailscale.com"))
     static let selected = live[0].id
     static let entries = [BlockEntry(target: .name("tracker.example.net"), addresses: ["198.51.100.90"], created: Date(), confirmedCritical: false)]
+    static let sharing: SharingPolicy = {
+        var p = SharingPolicy()
+        p.block = true
+        p.sites = ["example.com": .init(), "example.org": .init(allow: [.analytics])]
+        var notes = SharingApp(AppIdentity(name: "Notes Plus", bundlePath: "/Applications/Notes Plus.app", executablePath: nil))!
+        notes.places = ["ads.example.net": false]
+        p.apps = [notes]
+        return p
+    }()
+    static let sharingLog = SharingLog(rows: [
+        .init(site: "example.com", company: "ads.example.net", kind: .ads, action: .blocked, why: .choice, count: 14, last: now),
+        .init(site: "example.com", company: "stats.example.net", kind: .analytics, action: .blocked, why: .choice, count: 6, last: now - 5),
+        .init(site: "example.org", company: "stats.example.net", kind: .analytics, action: .cleaned, why: .set, count: 3, last: now - 60),
+    ], choices: ["example.com": []])
+    static let appLog = SharingLog(rows: [
+        .init(site: "Notes Plus", company: "stats.example.net", kind: .analytics, action: .blocked, why: .rule, count: 9, last: now),
+        .init(site: "Notes Plus", company: "ads.example.net", kind: nil, action: .blocked, why: .place, count: 2, last: now - 9),
+        .init(site: "Notes Plus", company: "example.com", kind: nil, action: .allowed, why: .other, count: 31, last: now - 2),
+    ])
 }

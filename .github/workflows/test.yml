@@ -23,3 +23,14 @@ jobs:
           persist-credentials: false
       - run: swift test --parallel
       - run: scripts/build.sh
+  sharing-filter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: python3 -m venv /tmp/m && /tmp/m/bin/pip install mitmproxy==12.3.2
+      - run: /tmp/m/bin/python -m unittest discover Tests/SharingFilter
+      - run: /tmp/m/bin/python Tests/SharingFilter/browser_e2e.py google-chrome /tmp/m/bin/mitmdump
+      - run: sudo /tmp/m/bin/python Tests/SharingFilter/apps_e2e.py /tmp/m/bin/mitmdump local

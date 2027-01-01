@@ -58,6 +58,7 @@ struct ContentView: View {
                 case .report: ReportView()
                 }
             case .blocked: BlockedView()
+            case .sharing: SharingView(sharing: model.sharing)
             }
             Divider()
             StatusBar()
@@ -155,7 +156,7 @@ struct StatusBar: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         HStack(spacing: 14) {
-            if model.page != .blocked, !(model.page == .history && model.savedHistory) {
+            if model.page != .blocked, model.page != .sharing, !(model.page == .history && model.savedHistory) {
                 Text("\((model.page == .look ? model.lookGroups : model.page == .history ? model.historyGroups : model.liveGroups).reduce(0) { $0 + $1.rows.count }) connections shown")
             }
             if model.shown.droppedPackets > 0 { Text("\(model.shown.droppedPackets) packets missed").help("This Mac was too busy to read every packet, so some names and protocols may be missing.") }

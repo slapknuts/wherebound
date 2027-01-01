@@ -6,7 +6,7 @@ Please don't open a public issue for a security problem. Use **Security > Report
 
 ## What Wherebound can see
 
-- **Packets.** With access to network capture it reads the unencrypted opening of connections, and DNS answers. It never decrypts HTTPS, installs a certificate, acts as a proxy or reads app memory.
+- **Packets.** With access to network capture it reads the unencrypted opening of connections, and DNS answers. It never reads app memory. It decrypts HTTPS only through Data sharing, below.
 - **Commands.** It shows the command line of your programs, and those of other users through `/bin/ps`. macOS lets every account on a Mac do that, so a password on a command line is visible to other accounts with or without Wherebound. Wherebound hides likely secrets until you ask, by best guess only.
 - **Open files and folders** of your own programs, and of others only with administrator access.
 
@@ -26,6 +26,16 @@ This is the most sensitive part. It starts only after you choose it and macOS as
 | It stays behind | It ends with Wherebound, after 15 idle minutes, or after four hours. Nothing starts it at boot. |
 
 **Known gap:** Wherebound has no paid signing certificate. A malicious program that already runs as you could change `Wherebound.app`, and you would then approve the changed helper. Check where your copy comes from, and don't grant administrator access on a Mac you think is compromised.
+
+## Data sharing
+
+Off until you start it. mitmproxy then listens on `127.0.0.1` and decrypts the sites you added and the listed companies, for a separate browser window.
+
+- **Mac apps** you add are captured through mitmproxy's network extension, which its makers signed and macOS asks you to allow. Their connections are passed on or ended, not decrypted, unless you trusted the certificate in `sharing/key-apps` yourself and switched an app on. Trusting it lets anyone who has its key pose as any site to your account's apps, so Wherebound offers no button for it. The extension stays installed until you remove mitmproxy and its Redirector app.
+- **The key** is made by mitmproxy on this Mac, in `sharing/key`, in a folder only your account can open. No keychain or system setting trusts it. Someone who gets it could read or change traffic of the protected window only. Delete the `sharing` folder to get rid of it and of that window's profile.
+- **Server certificates** are still checked, by mitmproxy for decrypted sites and by the browser for the rest.
+- **Passwords** typed on a site you added pass through mitmproxy in the clear, in memory. Nothing of the contents is saved, logged or sent to Wherebound, which gets only site, company, kind and result.
+- Programs running as you could change the policy, the filter or mitmproxy. Other accounts on this Mac could use the proxy to reach the internet, but not see your traffic.
 
 ## Blocking
 
