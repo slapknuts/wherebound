@@ -1,0 +1,57 @@
+{
+  "about": "Each rule adds points to one purpose when all its conditions hold. 5 points or more is high confidence, 3-4 medium, 2 low, less is unknown. Domains match the name and everything under it. 'general' rules count only when no specific rule reaches 3 points.",
+  "rules": [
+    { "purpose": "web", "general": true, "points": 3, "why": "The app is a web browser", "apps": ["Safari", "Safari and WebKit apps", "Google Chrome", "Brave Browser", "Firefox", "Microsoft Edge", "Arc", "Opera", "Vivaldi", "Tor Browser", "Orion", "Chromium", "DuckDuckGo"] },
+    { "purpose": "web", "general": true, "points": 1, "why": "It offers web protocols (HTTP/2 or HTTP/3)", "apps": ["Safari", "Safari and WebKit apps", "Google Chrome", "Brave Browser", "Firefox", "Microsoft Edge", "Arc", "Opera", "Vivaldi", "Orion", "Chromium", "DuckDuckGo"], "alpn": ["h2", "h3"] },
+
+    { "purpose": "update", "points": 4, "why": "This name serves software updates", "domains": ["swscan.apple.com", "swcdn.apple.com", "swdist.apple.com", "gdmf.apple.com", "mesu.apple.com", "updates.cdn-apple.com", "oscdn.apple.com", "update.googleapis.com", "dl.google.com", "edgedl.me.gvt1.com", "aus5.mozilla.org", "download.mozilla.org", "updates.signal.org", "update.code.visualstudio.com", "go-updater.brave.com", "updates.bravesoftware.com", "officecdn.microsoft.com", "autoupdate.microsoft.com", "pkgs.tailscale.com"] },
+    { "purpose": "update", "points": 3, "why": "The program installs updates", "programs": ["softwareupdated", "softwareupdate", "mobileassetd", "appstoreagent", "GoogleUpdater", "GoogleSoftwareUpdate", "Autoupdate", "Microsoft AutoUpdate", "ShipIt", "BraveUpdater"] },
+    { "purpose": "update", "points": 2, "why": "The program's name mentions updating", "words": ["updater", "autoupdate", "update-check"] },
+
+    { "purpose": "sync", "points": 4, "why": "This name stores or syncs files", "domains": ["icloud-content.com", "dropbox.com", "dropboxapi.com", "dropboxusercontent.com", "backblazeb2.com", "backblaze.com", "onedrive.live.com", "1drv.com", "sharepoint.com", "drive.google.com", "box.com", "s3.amazonaws.com", "r2.cloudflarestorage.com", "wasabisys.com", "rsync.net", "borgbase.com", "sync.com", "pcloud.com"] },
+    { "purpose": "sync", "points": 4, "why": "The program syncs or backs up files", "programs": ["rsync", "rclone", "restic", "borg", "duplicacy", "kopia", "arqagent", "bztransmit", "backupd", "bird", "cloudd", "Dropbox", "OneDrive", "fileproviderd", "syncthing"] },
+    { "purpose": "sync", "points": 2, "why": "The command or script name mentions backup or sync", "words": ["backup", "backups", "sync", "snapshot"] },
+
+    { "purpose": "messaging", "points": 4, "why": "This name carries messages or notifications", "domains": ["push.apple.com", "push-apple.com.akadns.net", "slack.com", "slack-msgs.com", "discord.com", "discord.gg", "signal.org", "whatsapp.net", "whatsapp.com", "telegram.org", "t.me", "teams.microsoft.com", "messenger.com", "fcm.googleapis.com", "mtalk.google.com", "push.services.mozilla.com"] },
+    { "purpose": "messaging", "points": 4, "why": "The program delivers messages or notifications", "programs": ["apsd", "imagent", "identityservicesd", "Slack", "Discord", "Signal", "WhatsApp", "Telegram", "Messages", "Microsoft Teams"], "apps": [] },
+    { "purpose": "messaging", "points": 2, "why": "Port 5223 is used for push notifications", "ports": [5223] },
+
+    { "purpose": "email", "points": 3, "why": "It speaks an email protocol", "wire": ["mail"] },
+    { "purpose": "email", "points": 3, "why": "The port is reserved for email", "ports": [25, 110, 143, 465, 587, 993, 995] },
+    { "purpose": "email", "points": 3, "why": "The app is an email program", "apps": ["Mail", "Thunderbird", "Microsoft Outlook", "Spark", "Airmail", "Mimestream"] },
+    { "purpose": "email", "points": 4, "why": "This name is an email server", "domains": ["imap.gmail.com", "smtp.gmail.com", "outlook.office365.com", "imap.mail.me.com", "smtp.mail.me.com", "imap.mail.yahoo.com"] },
+    { "purpose": "email", "points": 3, "why": "The program syncs mail and calendars", "programs": ["exchangesyncd", "maild"] },
+
+    { "purpose": "telemetry", "points": 4, "why": "This name collects usage or crash reports", "domains": ["sentry.io", "bugsnag.com", "crashlytics.com", "app-measurement.com", "google-analytics.com", "analytics.google.com", "segment.io", "segment.com", "mixpanel.com", "amplitude.com", "posthog.com", "datadoghq.com", "browser-intake-datadoghq.com", "newrelic.com", "nr-data.net", "statsig.com", "statsigapi.net", "launchdarkly.com", "metrics.apple.com", "xp.apple.com", "vortex.data.microsoft.com", "events.data.microsoft.com", "telemetry.mozilla.org", "hotjar.com", "clarity.ms", "scorecardresearch.com", "fullstory.com"] },
+    { "purpose": "telemetry", "points": 3, "why": "The program sends usage reports", "programs": ["analyticsd", "SubmitDiagInfo", "crashpad_handler"] },
+
+    { "purpose": "ads", "points": 4, "why": "This name belongs to an advertising service", "domains": ["doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "amazon-adsystem.com", "adnxs.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com", "adsrvr.org", "bidswitch.net", "moatads.com", "ads-twitter.com", "iadsdk.apple.com", "applovin.com", "appsflyer.com", "adjust.com", "branch.io", "connect.facebook.net", "bat.bing.com", "quantserve.com", "demdex.net"] },
+
+    { "purpose": "ai", "points": 4, "why": "This name belongs to an AI service", "domains": ["anthropic.com", "claude.ai", "claude.com", "openai.com", "chatgpt.com", "oaiusercontent.com", "generativelanguage.googleapis.com", "gemini.google.com", "mistral.ai", "perplexity.ai", "huggingface.co", "hf.co", "ollama.com", "ollama.ai", "openrouter.ai", "groq.com", "together.ai", "x.ai", "cohere.com", "replicate.com", "cursor.sh"] },
+    { "purpose": "ai", "points": 3, "why": "The app is an AI tool", "apps": ["Claude", "Claude Code", "ChatGPT", "Ollama", "LM Studio"], "programs": [] },
+    { "purpose": "ai", "points": 3, "why": "The program is an AI tool", "programs": ["ollama", "claude", "llama-server"] },
+
+    { "purpose": "developer", "points": 4, "why": "This name serves code or packages", "domains": ["github.com", "githubusercontent.com", "ghcr.io", "gitlab.com", "bitbucket.org", "npmjs.org", "npmjs.com", "pypi.org", "pythonhosted.org", "crates.io", "rubygems.org", "docker.io", "docker.com", "brew.sh", "swiftpackageindex.com", "developer.apple.com", "golang.org", "maven.org", "vsassets.io", "marketplace.visualstudio.com", "githubcopilot.com"] },
+    { "purpose": "developer", "points": 3, "why": "The program is a developer tool", "programs": ["git", "git-remote-https", "git-remote-http", "gh", "npm", "pnpm", "yarn", "pip", "pip3", "uv", "cargo", "brew", "docker", "com.docker.backend", "swift-build", "swift-package", "xcodebuild", "Xcode", "go", "terraform", "kubectl", "GitHub Desktop"] },
+    { "purpose": "developer", "points": 3, "why": "The app is a developer tool", "apps": ["GitHub Desktop", "Xcode", "Visual Studio Code", "Code", "Docker", "Docker Desktop", "Cursor", "Zed"] },
+    { "purpose": "developer", "points": 3, "why": "The command it runs is a developer tool", "words": ["git", "git-upload-pack", "git-receive-pack", "npm", "pip", "brew"] },
+    { "purpose": "developer", "points": 3, "why": "SSH to a code host normally carries git", "domains": ["github.com", "gitlab.com", "bitbucket.org", "codeberg.org"], "wire": ["ssh"] },
+
+    { "purpose": "remote", "points": 3, "why": "It speaks SSH", "wire": ["ssh"] },
+    { "purpose": "remote", "points": 3, "why": "The program is for remote access", "programs": ["ssh", "sshd", "scp", "sftp", "mosh-client", "Screen Sharing", "screensharingd", "TeamViewer", "AnyDesk", "RustDesk", "Microsoft Remote Desktop", "Windows App"] },
+    { "purpose": "remote", "points": 2, "why": "The port is used for remote access", "ports": [22, 3389, 5900] },
+    { "purpose": "remote", "points": 4, "why": "This name belongs to a remote access service", "domains": ["teamviewer.com", "anydesk.com", "rustdesk.com", "logmein.com", "ngrok.io", "ngrok.com", "trycloudflare.com"] },
+
+    { "purpose": "vpn", "points": 4, "why": "The app is a VPN", "apps": ["Tailscale", "Tailscale Network Extension", "WireGuard", "OpenVPN Connect", "Tunnelblick", "Mullvad VPN", "ProtonVPN", "NordVPN", "Cloudflare WARP"] },
+    { "purpose": "vpn", "points": 4, "why": "This name belongs to a VPN", "domains": ["tailscale.com", "tailscale.io", "ts.net", "mullvad.net", "protonvpn.com", "nordvpn.com"] },
+    { "purpose": "vpn", "points": 2, "why": "The port is used by VPNs", "udp": true, "ports": [41641, 51820, 1194, 500, 4500] },
+
+    { "purpose": "media", "points": 4, "why": "This name streams audio or video", "domains": ["googlevideo.com", "youtube.com", "ytimg.com", "nflxvideo.net", "netflix.com", "spotify.com", "scdn.co", "spotifycdn.com", "twitch.tv", "ttvnw.net", "hls.itunes.apple.com", "aod.itunes.apple.com", "vimeo.com", "vimeocdn.com", "soundcloud.com", "sndcdn.com", "hulu.com", "disneyplus.com", "plex.tv", "zoom.us"] },
+    { "purpose": "media", "points": 3, "why": "The app plays or records media", "apps": ["Music", "TV", "Podcasts", "Spotify", "VLC", "Plex", "IINA", "zoom.us", "FaceTime"] },
+    { "purpose": "media", "points": 2, "why": "The port is used for streaming", "ports": [554, 1935] },
+
+    { "purpose": "lookup", "points": 3, "why": "The port is used for looking up names", "ports": [53, 853] },
+    { "purpose": "lookup", "points": 3, "why": "The program looks up names", "programs": ["mDNSResponder", "dig", "nslookup", "host"] },
+    { "purpose": "lookup", "points": 4, "why": "This name is an encrypted DNS server", "domains": ["dns.google", "cloudflare-dns.com", "one.one.one.one", "dns.quad9.net", "doh.opendns.com", "dns.nextdns.io", "doh.dns.apple.com"] }
+  ]
+}
