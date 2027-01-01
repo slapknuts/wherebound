@@ -13,6 +13,8 @@ The purpose rules, the list of advertising and analytics companies and the list 
 
 LuLu, Pi-hole, mitmproxy, Little Snitch, Ollama and Aegida are separate programs. Wherebound works with them through their files or interfaces and includes none of their code.
 
+Data sharing runs [mitmproxy](https://github.com/mitmproxy/mitmproxy) (MIT License, Copyright (c) 2013 Aldo Cortesi), which the user installs. Wherebound's filter for it uses its add-on interface.
+
 ## JA4 license
 
 Copyright (c) 2026 FoxIO
