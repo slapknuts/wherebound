@@ -11,11 +11,11 @@ Without it, curl is pointed at the proxy and the program name is filled in.
 import json
 import os
 import pathlib
-import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import http.server
 import ssl
 
@@ -36,22 +36,16 @@ class Server(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def address():
-    """An address of this computer that is not loopback, so that capture sees it."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.connect(("192.0.2.1", 9))
-        return s.getsockname()[0]
-
-
 def main():
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
-        pem, ip = d / "server.pem", address() if LOCAL else "127.0.0.1"
+        pem = d / "server.pem"
+        ip = "192.0.2.10"  # nothing is there: only a captured connection gets an answer
         names = ["api.segment.io", "sync.example.com", "ads.example.net"]
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2", "-subj", "/CN=test",
                         "-addext", "subjectAltName=" + ",".join("DNS:" + n for n in names), "-keyout", d / "key", "-out", d / "cert"], check=True, capture_output=True)
         pem.write_bytes((d / "key").read_bytes() + (d / "cert").read_bytes())
-        server = http.server.ThreadingHTTPServer((ip, 0), Server)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(pem)
         server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
@@ -59,9 +53,10 @@ def main():
 
         (d / "policy.json").write_text(json.dumps({"block": True, "personal": True, "sites": {}, "companies": json.loads((CORE / "sharing-companies.json").read_text()),
                                                    "apps": [{"name": "curl", "path": "curl", "allow": [], "places": {"example.net": False}}]}))
-        (d / "named.py").write_text("" if LOCAL else f"""
+        (d / "named.py").write_text(f"""
 from mitmproxy import ctx
 def running():
+    if {LOCAL}: return
     for a in ctx.master.addons.get('scriptloader').addons:
         for f in getattr(a.ns, 'addons', []):
             if hasattr(f, 'program'): f.program = lambda client: 'curl'
@@ -81,9 +76,15 @@ def server_connect(data):
 
         def curl(name):
             way = [] if LOCAL else ["--proxy", f"http://127.0.0.1:{port}"]
-            return subprocess.run(["curl", "-s", "-m", "10", "--noproxy", "" if not LOCAL else name, "--cacert", d / "cert", *way, "--resolve", f"{name}:{server.server_port}:{ip}",
+            return subprocess.run(["curl", "-s", "-m", "4", "--noproxy", "" if not LOCAL else name, "--cacert", d / "cert", *way, "--resolve", f"{name}:{server.server_port}:{ip}",
                                    f"https://{name}:{server.server_port}/"], capture_output=True, text=True).stdout
 
+        # Capture begins a moment after mitmproxy says it is ready.
+        for _ in range(10):
+            if curl("sync.example.com") == "ok":
+                break
+            time.sleep(1)
+        reached.clear()
         got = {n: curl(n) for n in names}
         proxy.stdin.close()
         ended = proxy.wait(20)
@@ -91,7 +92,7 @@ def server_connect(data):
         assert got["sync.example.com"] == "ok", "passes with the server's own certificate, so it was not decrypted"
         assert got["api.segment.io"] == got["ads.example.net"] == "", "a listed company, and a place the user blocked"
         assert reached == ["sync.example.com"]
-        assert [json.loads(x)["action"] for x in lines if x.startswith("{")] == ["blocked", "allowed", "blocked"]
+        assert [json.loads(x)["action"] for x in lines if x.startswith("{")][-3:] == ["blocked", "allowed", "blocked"]
         assert ended == 0
     print("OK")
 
