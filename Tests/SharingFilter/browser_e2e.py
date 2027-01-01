@@ -76,6 +76,7 @@ def main():
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(pem)
         server.socket = context.wrap_socket(server.socket, server_side=True)
+        server.handle_error = lambda *a: None  # refused connections are expected
         threading.Thread(target=server.serve_forever, daemon=True).start()
         (d / "here.py").write_text(f"def server_connect(data):\n    data.server.address = ('127.0.0.1', {server.server_port})\n")
         (d / "policy.json").write_text(json.dumps({"block": True, "personal": True, "sites": {"example.com": {}}, "companies": json.loads((CORE / "sharing-companies.json").read_text())}))

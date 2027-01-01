@@ -250,7 +250,7 @@ struct SharingView: View {
                         Text([r.kind?.title, r.reason].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(r.result).foregroundStyle(tint(r.action))
+                    Text(r.result).foregroundStyle(resultColor(r.action))
                     Text("\(r.count)×").monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)
                 }.accessibilityElement(children: .combine)
             }
@@ -261,7 +261,7 @@ struct SharingView: View {
     }
 }
 
-private func tint(_ a: SharingEvent.Action) -> Color {
+private func resultColor(_ a: SharingEvent.Action) -> Color {
     switch a { case .blocked, .cleaned: .green; case .over, .details: .orange; case .allowed, .unread: .secondary }
 }
 
@@ -371,7 +371,7 @@ struct AppSharingView: View {
                         Text([r.kind?.title, r.reason].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(r.result).foregroundStyle(tint(r.action))
+                    Text(r.result).foregroundStyle(resultColor(r.action))
                     Text("\(r.count)×").monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)
                 }
             }

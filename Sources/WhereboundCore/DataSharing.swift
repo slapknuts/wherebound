@@ -158,6 +158,7 @@ public struct SharingLog: Sendable {
 /// changed on the Mac: no system proxy, and no certificate in the keychain.
 public struct SharingBrowser: Identifiable, Equatable, Sendable {
     public let name: String, app: URL
+    public init(name: String, app: URL) { self.name = name; self.app = app }
     public var id: String { app.path }
     static let known = ["Google Chrome", "Brave Browser", "Microsoft Edge", "Vivaldi", "Chromium"]
 
