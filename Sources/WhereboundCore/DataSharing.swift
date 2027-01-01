@@ -77,7 +77,7 @@ public struct SharingPolicy: Codable, Equatable, Sendable {
 public struct SharingEvent: Decodable, Equatable, Sendable {
     public enum What: String, Decodable, Sendable { case ready, choice, request, app, declined, unknown, problem }
     public enum Action: String, Decodable, Sendable { case blocked, over, allowed, cleaned, details, unread }
-    public enum Why: String, Decodable, Sendable { case set, choice, google, none, place, other }
+    public enum Why: String, Decodable, Sendable { case set, choice, google, none, rule, place, other }
     public var event: What
     public var site: String?, company: String?, kind: SharingKind?, why: Why?, action: Action?, details: Int?, time: Double?
     public var allowed: [SharingKind]?
@@ -123,6 +123,7 @@ public struct SharingRow: Identifiable, Equatable, Sendable {
         case .set: "You set this for the site"
         case .choice: "The choice saved by the site"
         case .google: "What the site told Google about your choice"
+        case .rule: "You set this for the app"
         case .place: "You set this for the destination"
         case .other: "Not a listed advertising or analytics company"
         case .none: "No choice seen yet, so nothing optional is allowed"

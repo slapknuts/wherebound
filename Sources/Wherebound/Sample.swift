@@ -82,7 +82,7 @@ enum Sample {
         .init(site: "example.org", company: "stats.example.net", kind: .analytics, action: .cleaned, why: .set, count: 3, last: now - 60),
     ], choices: ["example.com": []])
     static let appLog = SharingLog(rows: [
-        .init(site: "Notes Plus", company: "stats.example.net", kind: .analytics, action: .blocked, why: .set, count: 9, last: now),
+        .init(site: "Notes Plus", company: "stats.example.net", kind: .analytics, action: .blocked, why: .rule, count: 9, last: now),
         .init(site: "Notes Plus", company: "ads.example.net", kind: nil, action: .blocked, why: .place, count: 2, last: now - 9),
         .init(site: "Notes Plus", company: "example.com", kind: nil, action: .allowed, why: .other, count: 31, last: now - 2),
     ])

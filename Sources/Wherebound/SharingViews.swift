@@ -284,10 +284,13 @@ struct NeedsMitmproxy: View {
 struct BlockPicker: View {
     @ObservedObject var sharing: SharingModel
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
         Picker("When something goes beyond what you allowed", selection: Binding(get: { sharing.policy.block }, set: { v in sharing.change { $0.block = v } })) {
             Text("Only show it").tag(false)
             Text("Block it").tag(true)
-        }.pickerStyle(.segmented).fixedSize().help("Applies to websites and Mac apps")
+        }.pickerStyle(.segmented).fixedSize()
+        Text("One setting for both websites and Mac apps.").font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 

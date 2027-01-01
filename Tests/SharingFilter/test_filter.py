@@ -217,7 +217,7 @@ class Apps(Base):
     def test_only_necessary(self):
         self.assertFalse(self.hello("o1.ingest.sentry.io"))
         self.assertEqual({k: v for k, v in self.last().items() if k != "time"},
-                         {"event": "app", "app": "Notes Plus", "host": "o1.ingest.sentry.io", "kind": "analytics", "why": "set", "action": "blocked"})
+                         {"event": "app", "app": "Notes Plus", "host": "o1.ingest.sentry.io", "kind": "analytics", "why": "rule", "action": "blocked"})
         self.assertTrue(self.hello("sync.example.com"))
         self.assertEqual((self.last()["action"], self.last()["why"], self.last()["kind"]), ("allowed", "other", None))
 

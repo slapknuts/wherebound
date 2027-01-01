@@ -361,7 +361,7 @@ class Filter:
         if place:
             may, why = app["places"][place], "place"
         else:
-            may, why = not company or company[1] in app["allow"], "set" if company else "other"
+            may, why = not company or company[1] in app["allow"], "rule" if company else "other"
         block = self.policy["block"]
         self.say(event="app", time=time.time(), app=app["name"], host=host, kind=company[1] if company else None, why=why,
                  action="allowed" if may else "blocked" if block else "over")
@@ -395,7 +395,7 @@ class Filter:
                 n, readable = clean(r if self.policy["block"] else r.copy())
                 if n or not readable:
                     action = ("cleaned" if self.policy["block"] else "details") if n else "unread"
-                    self.say(event="app", time=time.time(), app=app["name"], host=r.pretty_host, kind=(self.company(r.pretty_host) or (None, None))[1], why="set", action=action, details=n)
+                    self.say(event="app", time=time.time(), app=app["name"], host=r.pretty_host, kind=(self.company(r.pretty_host) or (None, None))[1], why="rule", action=action, details=n)
             elif not self.app_may(app, r.pretty_host):
                 self.stop(flow)
             return
