@@ -2,11 +2,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Wherebound's filter for mitmproxy.
 
-Holds a website to the privacy choice made on it. For the sites the user picked, it reads the
-choice the site saved, and stops requests to advertising and analytics companies that go beyond it.
+Runs in one of two ways:
 
-- Only the picked sites and the listed companies are decrypted. Everything else passes through
-  still encrypted.
+- Sites: holds a website to the privacy choice made on it. For the sites the user picked, it reads
+  the choice the site saved, and stops requests to advertising and analytics companies that go
+  beyond it. Only the picked sites and the listed companies are decrypted.
+- Apps (WHEREBOUND_PART=apps): for the Mac apps the user picked, it stops connections to companies
+  and places the user did not allow. It decrypts nothing: the name a connection asks for is enough.
+
+In both:
 - Wherebound starts this, writes the policy file and reads one JSON line per event from stdout.
   Events hold no web addresses, values or contents.
 - When Wherebound goes away, stdin closes and the proxy stops.
@@ -214,6 +218,8 @@ class Filter:
         self.stamp = None
         self.policy = None
         self.choices = {}
+        self.apps = os.environ.get("WHEREBOUND_PART") == "apps"
+        self.refused = set()
 
     def say(self, **event):
         print(json.dumps(event), flush=True)
@@ -237,7 +243,12 @@ class Filter:
                 if allow is not None and not set(allow) <= set(KINDS):
                     raise ValueError("unknown kind")
                 sites[name.lower()] = None if allow is None else {k: k in allow for k in KINDS}
-            self.policy = {"block": p["block"] is True, "personal": p["personal"] is True, "sites": sites, "companies": companies}
+            apps = []
+            for a in p.get("apps", []):
+                if not set(a["allow"]) <= set(KINDS) or not all(isinstance(v, bool) for v in a["places"].values()):
+                    raise ValueError("unknown kind")
+                apps.append({"name": a["name"], "path": a["path"], "allow": set(a["allow"]), "places": {k.lower(): v for k, v in a["places"].items()}})
+            self.policy = {"apps": apps, "block": p["block"] is True, "personal": p["personal"] is True, "sites": sites, "companies": companies}
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             self.say(event="problem", text=f"The policy could not be read ({type(e).__name__}).")
 
@@ -260,9 +271,9 @@ class Filter:
         ca = ctx.master.addons.get("tlsconfig").certstore.default_ca.to_cryptography()
         spki = ca.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
         addrs = ctx.master.addons.get("proxyserver").listen_addrs()
-        if not addrs:
+        if not addrs and not self.apps:
             return ctx.master.shutdown()
-        self.say(event="ready", port=addrs[0][1], key=base64.b64encode(hashlib.sha256(spki).digest()).decode())
+        self.say(event="ready", port=addrs[0][1] if addrs else 0, key=base64.b64encode(hashlib.sha256(spki).digest()).decode())
         loop = ctx.master.event_loop
 
         def wait():
@@ -277,9 +288,54 @@ class Filter:
     def tls_clienthello(self, data):
         self.read_policy()
         server = data.context.server.address
+        if self.apps:
+            host = data.client_hello.sni or (server[0] if server else "")
+            data.ignore_connection = self.app_may(data.context.client, host)
+            if not data.ignore_connection:
+                self.refused.add(data.context.client.id)
+            return
         names = (data.client_hello.sni, server[0] if server else None)
         if not any(self.wanted(n) for n in names):
             data.ignore_connection = True
+
+    # mitmproxy ends a connection that gets no TLS settings, before anything is sent on.
+
+    def tls_start_client(self, data):
+        if data.context.client.id in self.refused:
+            data.ssl_conn = None
+
+    def quic_start_client(self, data):
+        if data.context.client.id in self.refused:
+            data.settings = None
+
+    def client_disconnected(self, client):
+        self.refused.discard(client.id)
+
+    def program(self, client):
+        """The path of the program behind a connection, as the Mac reported it."""
+        try:
+            handler = ctx.master.addons.get("proxyserver").connections[client.id]
+            return handler.transports[client].writer.get_extra_info("process_name", None) or ""
+        except (KeyError, AttributeError):
+            return ""
+
+    def app_may(self, client, host):
+        """Whether the app may connect there. Says what was decided."""
+        path = self.program(client)
+        app = next((a for a in self.policy["apps"] if a["path"] in path), None) if self.policy else None
+        if not app:
+            return True
+        host = host.lower().rstrip(".")
+        company = self.company(host)
+        place = under(host, app["places"])
+        if place:
+            may, why = app["places"][place], "place"
+        else:
+            may, why = not company or company[1] in app["allow"], "set" if company else "other"
+        block = self.policy["block"]
+        self.say(event="app", time=time.time(), app=app["name"], host=host, kind=company[1] if company else None, why=why,
+                 action="allowed" if may else "blocked" if block else "over")
+        return may or not block
 
     def learn(self, site, request):
         found = saved_choice({k: v for k, v in request.cookies.items(multi=True)})
@@ -300,6 +356,10 @@ class Filter:
         if not self.policy:
             return
         r = flow.request
+        if self.apps:  # only unencrypted requests get here
+            if not self.app_may(flow.client_conn, r.pretty_host):
+                self.stop(flow)
+            return
         own = under(r.pretty_host, self.policy["sites"])
         hit = self.company(r.pretty_host)
         if own and not hit:

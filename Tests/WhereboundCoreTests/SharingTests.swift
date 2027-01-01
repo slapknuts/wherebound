@@ -50,6 +50,25 @@ final class SharingTests: XCTestCase {
         XCTAssertTrue(b[0].arguments(port: 5, key: "k=", folder: folder).contains("--ignore-certificate-errors-spki-list=k="))
     }
 
+    func testApps() throws {
+        XCTAssertNil(SharingApp(AppIdentity(name: "x", bundlePath: nil, executablePath: nil)))
+        XCTAssertNil(SharingApp(AppIdentity(name: "x", bundlePath: "/Applications/a,b.app", executablePath: nil)), "a comma would name a second app")
+        var a = try XCTUnwrap(SharingApp(AppIdentity(name: "Notes Plus", bundlePath: "/Applications/Notes Plus.app", executablePath: "/x")))
+        let script = folder.appendingPathComponent("f.py")
+        XCTAssertThrowsError(try SharingProxy.arguments(.apps, folder: folder, script: script, port: 0, apps: []), "no apps must never mean all apps")
+        XCTAssertTrue(try SharingProxy.arguments(.apps, folder: folder, script: script, port: 0, apps: [a]).contains("local:/Applications/Notes Plus.app/"))
+        a.places = ["example.com": false]
+        var p = SharingPolicy(); p.apps = [a]
+        let file = folder.appendingPathComponent("policy.json")
+        try p.save(file)
+        XCTAssertEqual(SharingPolicy.load(file).apps, [a])
+        var log = SharingLog()
+        for h in ["a.example.com", "b.example.com"] {
+            log.add(try XCTUnwrap(SharingEvent.parse(#"{"event":"app","time":1,"app":"Notes Plus","host":"\#(h)","kind":null,"why":"other","action":"allowed"}"#.utf8)))
+        }
+        XCTAssertEqual(log.rows.map(\.company), ["example.com"]); XCTAssertEqual(log.rows.map(\.count), [2])
+    }
+
     /// A stand-in for mitmdump that answers once and ends when its input closes.
     private func fake(_ body: String) throws -> URL {
         let f = folder.appendingPathComponent("mitmdump")

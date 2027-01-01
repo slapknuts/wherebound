@@ -39,8 +39,8 @@ class Base(unittest.TestCase):
         self.filter.say = lambda **e: self.events.append(e)
         self.policy()
 
-    def policy(self, sites=None, block=True, personal=True):
-        p = {"block": block, "personal": personal, "sites": {n: {} if a is None else {"allow": a} for n, a in (sites or {"example.com": None}).items()}, "companies": COMPANIES}
+    def policy(self, sites=None, block=True, personal=True, apps=()):
+        p = {"block": block, "personal": personal, "sites": {n: {} if a is None else {"allow": a} for n, a in (sites or {"example.com": None}).items()}, "companies": COMPANIES, "apps": list(apps)}
         tmp = self.filter.path + ".new"
         pathlib.Path(tmp).write_text(json.dumps(p))
         os.replace(tmp, self.filter.path)
@@ -187,6 +187,63 @@ class PersonalDetails(Base):
     def test_unreadable_is_reported(self):
         self.send("https://api.segment.io/p", method="POST", body=b"\x00\x01\x02\xff")
         self.assertEqual(self.last()["action"], "unread")
+
+
+class Apps(Base):
+    def setUp(self):
+        super().setUp()
+        self.rule()
+        self.filter.apps = True
+        self.filter.program = lambda client: self.path
+        self.path = "/Applications/Notes Plus.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper"
+
+    def rule(self, allow=(), block=True, **places):
+        self.policy(block=block, apps=[{"name": "Notes Plus", "path": "/Applications/Notes Plus.app/", "allow": list(allow),
+                                        "places": {k.replace("_", "."): v for k, v in places.items()}}])
+
+    def hello(self, sni, address="192.0.2.1"):
+        d = types.SimpleNamespace(client_hello=types.SimpleNamespace(sni=sni), ignore_connection=False, ssl_conn="made", settings="made",
+                                  context=types.SimpleNamespace(client=types.SimpleNamespace(id="c"), server=types.SimpleNamespace(address=(address, 443))))
+        self.filter.refused.clear()
+        self.filter.tls_clienthello(d)
+        self.filter.tls_start_client(d)
+        self.filter.quic_start_client(d)
+        self.assertEqual(d.ignore_connection, d.ssl_conn == "made", "passed on untouched, or ended. Never decrypted.")
+        self.assertEqual(d.settings, d.ssl_conn)
+        return d.ignore_connection
+
+    def test_only_necessary(self):
+        self.assertFalse(self.hello("o1.ingest.sentry.io"))
+        self.assertEqual({k: v for k, v in self.last().items() if k != "time"},
+                         {"event": "app", "app": "Notes Plus", "host": "o1.ingest.sentry.io", "kind": "analytics", "why": "set", "action": "blocked"})
+        self.assertTrue(self.hello("sync.example.com"))
+        self.assertEqual((self.last()["action"], self.last()["why"], self.last()["kind"]), ("allowed", "other", None))
+
+    def test_allowing_a_kind_and_single_places(self):
+        self.rule(allow=["analytics"], bugsnag_com=False, doubleclick_net=True, example_com=False)
+        self.assertTrue(self.hello("o1.ingest.sentry.io"))
+        self.assertFalse(self.hello("notify.bugsnag.com"))
+        self.assertTrue(self.hello("ad.doubleclick.net"))
+        self.assertFalse(self.hello("sync.example.com"))
+        self.assertEqual(self.last()["why"], "place")
+
+    def test_watching_and_other_apps(self):
+        self.rule(block=False)
+        self.assertTrue(self.hello("sentry.io"))
+        self.assertEqual(self.last()["action"], "over")
+        self.rule()
+        n = len(self.events)
+        for self.path in ("/Applications/Other.app/Contents/MacOS/Other", ""):
+            self.assertTrue(self.hello("sentry.io"))
+        self.assertEqual(len(self.events), n)
+
+    def test_no_name_falls_back_to_the_address(self):
+        self.rule(**{"192_0_2_1": False})
+        self.assertFalse(self.hello(None))
+
+    def test_unencrypted_requests(self):
+        self.assertIsNotNone(self.send("http://api.segment.io/x").response)
+        self.assertIsNone(self.send("http://sync.example.com/x").response)
 
 
 class Policy(Base):

@@ -31,6 +31,7 @@ This is the most sensitive part. It starts only after you choose it and macOS as
 
 Off until you start it. mitmproxy then listens on `127.0.0.1` and decrypts the sites you added and the listed companies, for a separate browser window.
 
+- **Mac apps** you add are captured through mitmproxy's network extension, which its makers signed and macOS asks you to allow. Their connections are passed on or ended, never decrypted. The extension stays installed until you remove mitmproxy and its Redirector app.
 - **The key** is made by mitmproxy on this Mac, in `sharing/key`, in a folder only your account can open. No keychain or system setting trusts it. Someone who gets it could read or change traffic of the protected window only. Delete the `sharing` folder to get rid of it and of that window's profile.
 - **Server certificates** are still checked, by mitmproxy for decrypted sites and by the browser for the rest.
 - **Passwords** typed on a site you added pass through mitmproxy in the clear, in memory. Nothing of the contents is saved, logged or sent to Wherebound, which gets only site, company, kind and result.

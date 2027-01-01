@@ -5,14 +5,14 @@ Run `scripts/test.sh` before you open a pull request. Add a test for anything th
 ## Rules that don't bend
 
 - No reading of app memory. No HTTPS interception, certificates or proxies outside Data sharing.
-- Data sharing decrypts only sites the user added and the listed companies, and only in its own browser window. It never changes the system proxy or the keychain, and its events never hold web addresses or values.
+- Data sharing decrypts only sites the user added and the listed companies, and only in its own browser window. For Mac apps it decrypts nothing. It never changes the system proxy or the keychain, and its events never hold web addresses or values.
 - Nothing is blocked without a click by the user.
 - Never save or log commands, folders, open files, web addresses or packet contents. Never read environment variables.
 - The administrator helper stays read-only, with as few requests as possible.
 - Nothing new is contacted over the network unless the user asks for it.
 - Labels are judgements. Say "likely" and show the reasons.
 
-The Data sharing filter is Python, run by mitmproxy. Test it with a Python that has mitmproxy: `python -m unittest discover Tests/SharingFilter`, and `python Tests/SharingFilter/browser_e2e.py <browser> <mitmdump>` for the whole path.
+The Data sharing filter is Python, run by mitmproxy. Test it with a Python that has mitmproxy: `python -m unittest discover Tests/SharingFilter`, and `python Tests/SharingFilter/browser_e2e.py <browser> <mitmdump>` for the whole path. `apps_e2e.py` beside it does the same for apps.
 
 ## Keep private data out
 

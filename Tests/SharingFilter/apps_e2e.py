@@ -1,0 +1,99 @@
+# SPDX-FileCopyrightText: 2026 slapknuts
+# SPDX-License-Identifier: GPL-3.0-only
+"""The apps part with real mitmproxy. curl stands in for an app, against a made-up server on this computer.
+
+python Tests/SharingFilter/apps_e2e.py <mitmdump> [local]
+
+"local" captures curl the way an app is captured. On Linux that needs root and kernel 6.8.
+Without it, curl is pointed at the proxy and the program name is filled in.
+"""
+
+import json
+import os
+import pathlib
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import http.server
+import ssl
+
+CORE = pathlib.Path(__file__).resolve().parents[2] / "Sources/WhereboundCore"
+MITMDUMP, LOCAL = sys.argv[1], sys.argv[2:] == ["local"]
+reached = []
+
+
+class Server(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        reached.append(self.headers["host"].split(":")[0])
+        self.send_response(200)
+        self.send_header("content-length", "2")
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def log_message(self, *a):
+        pass
+
+
+def address():
+    """An address of this computer that is not loopback, so that capture sees it."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("192.0.2.1", 9))
+        return s.getsockname()[0]
+
+
+def main():
+    with tempfile.TemporaryDirectory() as d:
+        d = pathlib.Path(d)
+        pem, ip = d / "server.pem", address() if LOCAL else "127.0.0.1"
+        names = ["api.segment.io", "sync.example.com", "ads.example.net"]
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2", "-subj", "/CN=test",
+                        "-addext", "subjectAltName=" + ",".join("DNS:" + n for n in names), "-keyout", d / "key", "-out", d / "cert"], check=True, capture_output=True)
+        pem.write_bytes((d / "key").read_bytes() + (d / "cert").read_bytes())
+        server = http.server.ThreadingHTTPServer((ip, 0), Server)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(pem)
+        server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        (d / "policy.json").write_text(json.dumps({"block": True, "personal": True, "sites": {}, "companies": json.loads((CORE / "sharing-companies.json").read_text()),
+                                                   "apps": [{"name": "curl", "path": "curl", "allow": [], "places": {"example.net": False}}]}))
+        (d / "named.py").write_text("" if LOCAL else f"""
+from mitmproxy import ctx
+def running():
+    for a in ctx.master.addons.get('scriptloader').addons:
+        for f in getattr(a.ns, 'addons', []):
+            if hasattr(f, 'program'): f.program = lambda client: 'curl'
+def server_connect(data):
+    data.server.address = ('127.0.0.1', {server.server_port})
+""")
+        mode = ["--mode", "local:curl"] if LOCAL else ["--mode", "regular", "--listen-host", "127.0.0.1", "--listen-port", "0"]
+        proxy = subprocess.Popen([MITMDUMP, "-q", *mode, "--set", f"confdir={d / 'ca'}", "-s", str(CORE / "sharing_filter.py"), "-s", str(d / "named.py")],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env={**os.environ, "WHEREBOUND_PART": "apps", "WHEREBOUND_POLICY": str(d / "policy.json")})
+        for first in proxy.stdout:
+            print(first, end="")
+            if first.startswith("{"):
+                break
+        port = json.loads(first)["port"]
+        lines = []
+        threading.Thread(target=lambda: lines.extend(proxy.stdout), daemon=True).start()
+
+        def curl(name):
+            way = [] if LOCAL else ["--proxy", f"http://127.0.0.1:{port}"]
+            return subprocess.run(["curl", "-s", "-m", "10", "--noproxy", "" if not LOCAL else name, "--cacert", d / "cert", *way, "--resolve", f"{name}:{server.server_port}:{ip}",
+                                   f"https://{name}:{server.server_port}/"], capture_output=True, text=True).stdout
+
+        got = {n: curl(n) for n in names}
+        proxy.stdin.close()
+        ended = proxy.wait(20)
+        print("answers:", got, "\nreached:", reached, "\nlines:", "".join(lines))
+        assert got["sync.example.com"] == "ok", "passes with the server's own certificate, so it was not decrypted"
+        assert got["api.segment.io"] == got["ads.example.net"] == "", "a listed company, and a place the user blocked"
+        assert reached == ["sync.example.com"]
+        assert [json.loads(x)["action"] for x in lines if x.startswith("{")] == ["blocked", "allowed", "blocked"]
+        assert ended == 0
+    print("OK")
+
+
+main()

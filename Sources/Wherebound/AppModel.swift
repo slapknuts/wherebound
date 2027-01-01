@@ -302,10 +302,10 @@ final class AppModel: ObservableObject {
         var c = c; c.process = d; return c
     }
 
-    func stop() { collector?.stop(); admin.stop(); sharing.stop(); recorder?.finish() }
+    func stop() { collector?.stop(); admin.stop(); sharing.stopAll(); recorder?.finish() }
 
     /// Alerts, timed blocks and the protected browser need Wherebound to go on without its window.
-    var worksWithoutWindow: Bool { alerts.on || sharing.state != .off || aegidaOn || entries.contains(where: \.isTimed) }
+    var worksWithoutWindow: Bool { alerts.on || sharing.isOn || aegidaOn || entries.contains(where: \.isTimed) }
 
     // MARK: Saved history and alerts
 

@@ -33,3 +33,4 @@ jobs:
       - run: python3 -m venv /tmp/m && /tmp/m/bin/pip install mitmproxy==12.3.2
       - run: /tmp/m/bin/python -m unittest discover Tests/SharingFilter
       - run: /tmp/m/bin/python Tests/SharingFilter/browser_e2e.py google-chrome /tmp/m/bin/mitmdump
+      - run: sudo /tmp/m/bin/python Tests/SharingFilter/apps_e2e.py /tmp/m/bin/mitmdump local

@@ -97,7 +97,11 @@ Blocks can end by themselves: after an hour, tomorrow, at the next restart, or a
 
 ## Data sharing (optional, off by default)
 
-When you pick "Only necessary" on a website, this holds the site to it. It uses [mitmproxy](https://mitmproxy.org), a free program you install yourself (`brew install mitmproxy`), and needs Chrome, Brave, Edge, Vivaldi or Chromium.
+Limits what websites and Mac apps send to advertising and analytics companies. It uses [mitmproxy](https://mitmproxy.org), a free program you install yourself (`brew install mitmproxy`). It starts by only showing what goes beyond what you allowed. Switch to "Block it" when that looks right.
+
+### Websites
+
+When you pick "Only necessary" on a website, this holds the site to it. It needs Chrome, Brave, Edge, Vivaldi or Chromium.
 
 1. On the Data sharing page, add a site and click Start.
 2. Open the protected browser window and use the site there. Make your privacy choice as usual.
@@ -123,6 +127,21 @@ What it can't do:
 - These connections show up in Wherebound and LuLu as mitmdump, not as the browser.
 
 If Wherebound or mitmproxy stops, the protected window has no connection instead of an unprotected one.
+
+### Mac apps
+
+Apps keep no privacy choice that others can read, so you set it: only necessary, or also analytics or advertising, and single destinations to always or never allow. This covers only the app you pick, unlike a block through LuLu.
+
+mitmproxy captures the apps you add with its own network extension, which macOS asks you to allow once. **Nothing is decrypted** and no certificate is needed: an encrypted connection names its destination when it opens, and that decides. Apps that refuse foreign certificates keep working for the same reason.
+
+What it can't do:
+- It stops whole connections. It can't see or change what is inside one, so it can't take personal details out of what you allow.
+- If an app sends usage data to its maker's own servers, that looks like the app's normal traffic.
+- Apps that hide the name (Encrypted Client Hello) or use their own protocols are judged by address or let through.
+- The stopped company can see that this Mac tried to connect, but gets no data.
+- Safari and apps with built-in web pages share one system process, so they can only be handled together.
+- If Wherebound or mitmproxy stops, the apps connect directly again, without these rules.
+- Captured connections show up in Wherebound and LuLu as mitmdump, so LuLu's own rules for that app don't apply meanwhile.
 
 ## Saved history
 

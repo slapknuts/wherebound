@@ -15,12 +15,31 @@ public struct SharingSite: Codable, Equatable, Sendable {
     public init(allow: [SharingKind]? = nil) { self.allow = allow }
 }
 
+/// What the user lets one Mac app send. Apps keep no record of a privacy choice that others can read.
+public struct SharingApp: Codable, Identifiable, Equatable, Sendable {
+    public let name: String
+    /// Everything that runs from inside this path counts as the app, helpers included.
+    public let path: String
+    public var allow: [SharingKind] = []
+    /// Places the user decided one by one. They win over allow.
+    public var places: [String: Bool] = [:]
+    public var id: String { path }
+
+    /// Nil if mitmproxy could not be told to capture exactly this app.
+    public init?(_ app: AppIdentity) {
+        guard let p = app.bundlePath.map({ $0.hasSuffix("/") ? $0 : $0 + "/" }) ?? app.executablePath,
+              p.hasPrefix("/"), p.count > 3, !p.contains(where: { ",@\n".contains($0) }) else { return nil }
+        name = app.name; path = p
+    }
+}
+
 /// Saved, and read by the filter, as one file.
 public struct SharingPolicy: Codable, Equatable, Sendable {
     /// Off means watch only: requests are judged and listed, and nothing is changed.
     public var block = false
     public var personal = true
     public var sites: [String: SharingSite] = [:]
+    public var apps: [SharingApp] = []
     public var companies: [String: [String]] = Self.listed
 
     public init() {}
@@ -53,27 +72,35 @@ public struct SharingPolicy: Codable, Equatable, Sendable {
 
 /// One line from the filter. It never holds web addresses or values.
 public struct SharingEvent: Decodable, Equatable, Sendable {
-    public enum What: String, Decodable, Sendable { case ready, choice, request, unknown, problem }
+    public enum What: String, Decodable, Sendable { case ready, choice, request, app, unknown, problem }
     public enum Action: String, Decodable, Sendable { case blocked, over, allowed, cleaned, details, unread }
-    public enum Why: String, Decodable, Sendable { case set, choice, google, none }
+    public enum Why: String, Decodable, Sendable { case set, choice, google, none, place, other }
     public var event: What
     public var site: String?, company: String?, kind: SharingKind?, why: Why?, action: Action?, details: Int?, time: Double?
     public var allowed: [SharingKind]?
+    public var app: String?, host: String?
     public var port: Int?, key: String?, text: String?
 
     static func parse(_ line: some Sequence<UInt8>) -> SharingEvent? { try? JSONDecoder().decode(SharingEvent.self, from: Data(line)) }
 }
 
-/// Requests from one site to one company that were treated alike.
+/// Requests from one site, or one app, to one place that were treated alike.
 public struct SharingRow: Identifiable, Equatable, Sendable {
-    public let site: String, company: String, kind: SharingKind, action: SharingEvent.Action, why: SharingEvent.Why
+    public let site: String, company: String, kind: SharingKind?, action: SharingEvent.Action, why: SharingEvent.Why
     public var count = 1, last: Double
-    public var id: String { [site, company, kind.rawValue, action.rawValue, why.rawValue].joined(separator: " ") }
+    public var id: String { [site, company, kind?.rawValue ?? "", action.rawValue, why.rawValue].joined(separator: " ") }
 
-    public init(site: String, company: String, kind: SharingKind, action: SharingEvent.Action, why: SharingEvent.Why, count: Int = 1, last: Double) {
+    public init(site: String, company: String, kind: SharingKind?, action: SharingEvent.Action, why: SharingEvent.Why, count: Int = 1, last: Double) {
         self.site = site; self.company = company; self.kind = kind; self.action = action; self.why = why; self.count = count; self.last = last
     }
     public init?(_ e: SharingEvent) {
+        if e.event == .app {
+            guard let app = e.app, let h = e.host, let a = e.action, let w = e.why else { return nil }
+            // One row for each site, which is also what the user can decide about.
+            let place = Hostname.blockable(h).map { Site.of($0) } ?? Untrusted.clean(h)
+            self.init(site: Untrusted.clean(app), company: place, kind: e.kind, action: a, why: w, last: e.time ?? 0)
+            return
+        }
         guard e.event == .request, let s = e.site, let c = e.company, let k = e.kind, let a = e.action, let w = e.why else { return nil }
         self.init(site: Untrusted.clean(s), company: Untrusted.clean(c), kind: k, action: a, why: w, last: e.time ?? 0)
     }
@@ -93,6 +120,8 @@ public struct SharingRow: Identifiable, Equatable, Sendable {
         case .set: "You set this for the site"
         case .choice: "The choice saved by the site"
         case .google: "What the site told Google about your choice"
+        case .place: "You set this for the destination"
+        case .other: "Not a listed advertising or analytics company"
         case .none: "No choice seen yet, so nothing optional is allowed"
         }
     }
@@ -110,7 +139,7 @@ public struct SharingLog: Sendable {
         switch e.event {
         case .choice: if let s = e.site { choices[s] = e.allowed ?? [] }
         case .unknown: unknown += 1
-        case .request:
+        case .request, .app:
             guard let r = SharingRow(e) else { return }
             if let i = rows.firstIndex(where: { $0.id == r.id }) { rows[i].count += 1; rows[i].last = r.last }
             else if rows.count < 2000 { rows.append(r) }
@@ -142,13 +171,19 @@ public struct SharingBrowser: Identifiable, Equatable, Sendable {
 /// Runs mitmproxy's mitmdump with Wherebound's filter, reachable only from this Mac.
 public final class SharingProxy: @unchecked Sendable {
     public enum Failure: LocalizedError {
-        case notInstalled
-        public var errorDescription: String? { "mitmproxy was not found on this Mac." }
+        case noApps
+        public var errorDescription: String? { "Add an app first." }
     }
     public static let places = ["/opt/homebrew/bin/mitmdump", "/usr/local/bin/mitmdump", "/Applications/mitmproxy.app/Contents/MacOS/mitmdump"]
     public static func find() -> URL? { places.first(where: FileManager.default.isExecutableFile(atPath:)).map { URL(fileURLWithPath: $0) } }
 
+    public enum Part: Sendable {
+        case sites
+        /// Captured with mitmproxy's own system extension, and never decrypted.
+        case apps
+    }
     private let folder: URL
+    private let part: Part
     private let queue = DispatchQueue(label: "wherebound.sharing")
     private var process: Process?
     private var input: Pipe?
@@ -159,7 +194,7 @@ public final class SharingProxy: @unchecked Sendable {
     public var onEnd: (@Sendable (String?) -> Void)?
 
     /// folder holds the policy, the filter, and a key made on this Mac that only the separate browser trusts.
-    public init(folder: URL) { self.folder = folder }
+    public init(folder: URL, part: Part = .sites) { self.folder = folder; self.part = part }
     public var policyFile: URL { folder.appendingPathComponent("policy.json") }
 
     public static func prepare(_ folder: URL) throws {
@@ -167,7 +202,7 @@ public final class SharingProxy: @unchecked Sendable {
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
     }
 
-    public func start(_ program: URL, port: Int) throws {
+    public func start(_ program: URL, port: Int = 0, apps: [SharingApp] = []) throws {
         try queue.sync {
             guard process == nil else { return }
             try Self.prepare(folder)
@@ -175,9 +210,9 @@ public final class SharingProxy: @unchecked Sendable {
             try Data(PackageResources.sharing_filter_py).write(to: script, options: .atomic)
             let p = Process(), input = Pipe(), output = Pipe()
             p.executableURL = program
-            p.arguments = Self.arguments(folder: folder, script: script, port: Self.isFree(port) ? port : 0)
+            p.arguments = try Self.arguments(part, folder: folder, script: script, port: Self.isFree(port) ? port : 0, apps: apps)
             p.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin", "TMPDIR": NSTemporaryDirectory(), "WHEREBOUND_POLICY": policyFile.path,
-                             "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "en_US.UTF-8"]
+                             "WHEREBOUND_PART": part == .apps ? "apps" : "sites", "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "en_US.UTF-8"]
             p.standardInput = input; p.standardOutput = output; p.standardError = output
             partial = Data(); lastWords = ""
             output.fileHandleForReading.readabilityHandler = { [weak self] h in
@@ -191,9 +226,16 @@ public final class SharingProxy: @unchecked Sendable {
         }
     }
 
-    static func arguments(folder: URL, script: URL, port: Int) -> [String] {
-        ["-q", "--mode", "regular", "--listen-host", "127.0.0.1", "--listen-port", String(port), "--set", "confdir=\(folder.appendingPathComponent("key").path)",
-         "--set", "connection_strategy=lazy", "-s", script.path]
+    static func arguments(_ part: Part, folder: URL, script: URL, port: Int, apps: [SharingApp]) throws -> [String] {
+        let mode: [String]
+        switch part {
+        case .sites: mode = ["--mode", "regular", "--listen-host", "127.0.0.1", "--listen-port", String(port), "--set", "connection_strategy=lazy"]
+        case .apps:
+            // Without a name, mitmproxy would capture every app.
+            guard !apps.isEmpty else { throw Failure.noApps }
+            mode = ["--mode", "local:" + apps.map(\.path).joined(separator: ",")]
+        }
+        return ["-q"] + mode + ["--set", "confdir=\(folder.appendingPathComponent(part == .apps ? "key-apps" : "key").path)", "-s", script.path]
     }
 
     /// mitmproxy ends when its input closes, which also happens if Wherebound crashes.
