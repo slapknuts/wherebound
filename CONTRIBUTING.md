@@ -5,7 +5,7 @@ Run `scripts/test.sh` before you open a pull request. Add a test for anything th
 ## Rules that don't bend
 
 - No reading of app memory. No HTTPS interception, certificates or proxies outside Data sharing.
-- Data sharing decrypts only sites the user added and the listed companies, and only in its own browser window. For Mac apps it decrypts nothing. It never changes the system proxy or the keychain, and its events never hold web addresses or values.
+- Data sharing decrypts only sites the user added and the listed companies, and only in its own browser window. For Mac apps it decrypts nothing, except connections to listed companies of an app the user switched on after trusting a certificate themselves. Wherebound never trusts one for them. It never changes the system proxy or the keychain, and its events never hold web addresses or values.
 - Nothing is blocked without a click by the user.
 - Never save or log commands, folders, open files, web addresses or packet contents. Never read environment variables.
 - The administrator helper stays read-only, with as few requests as possible.

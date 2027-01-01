@@ -3,6 +3,7 @@
 
 import Darwin
 import Foundation
+import Security
 
 public enum SharingKind: String, Codable, CaseIterable, Sendable {
     case ads, analytics
@@ -23,6 +24,8 @@ public struct SharingApp: Codable, Identifiable, Equatable, Sendable {
     public var allow: [SharingKind] = []
     /// Places the user decided one by one. They win over allow.
     public var places: [String: Bool] = [:]
+    /// Decrypt what it sends to listed companies. Has no effect until a certificate is trusted on this Mac.
+    public var inspect = false
     public var id: String { path }
 
     /// Nil if mitmproxy could not be told to capture exactly this app.
@@ -72,7 +75,7 @@ public struct SharingPolicy: Codable, Equatable, Sendable {
 
 /// One line from the filter. It never holds web addresses or values.
 public struct SharingEvent: Decodable, Equatable, Sendable {
-    public enum What: String, Decodable, Sendable { case ready, choice, request, app, unknown, problem }
+    public enum What: String, Decodable, Sendable { case ready, choice, request, app, declined, unknown, problem }
     public enum Action: String, Decodable, Sendable { case blocked, over, allowed, cleaned, details, unread }
     public enum Why: String, Decodable, Sendable { case set, choice, google, none, place, other }
     public var event: What
@@ -133,6 +136,8 @@ public struct SharingLog: Sendable {
     public private(set) var choices: [String: [SharingKind]] = [:]
     /// Requests to a listed company where the browser did not say which page sent them.
     public private(set) var unknown = 0
+    /// Names where an app did not accept the certificate, so its connections there are left encrypted.
+    public private(set) var declined: [String: Set<String>] = [:]
     public init(rows: [SharingRow] = [], choices: [String: [SharingKind]] = [:]) { self.rows = rows; self.choices = choices }
 
     public mutating func add(_ e: SharingEvent) {
@@ -143,6 +148,7 @@ public struct SharingLog: Sendable {
             guard let r = SharingRow(e) else { return }
             if let i = rows.firstIndex(where: { $0.id == r.id }) { rows[i].count += 1; rows[i].last = r.last }
             else if rows.count < 2000 { rows.append(r) }
+        case .declined: if let a = e.app, let h = e.host { declined[a, default: []].insert(h) }
         case .ready, .problem: break
         }
     }
@@ -165,6 +171,23 @@ public struct SharingBrowser: Identifiable, Equatable, Sendable {
     public func arguments(port: Int, key: String, folder: URL) -> [String] {
         ["--user-data-dir=\(folder.appendingPathComponent(name).path)", "--proxy-server=http://127.0.0.1:\(port)", "--ignore-certificate-errors-spki-list=\(key)",
          "--no-first-run", "--no-default-browser-check"]
+    }
+}
+
+/// The certificate for looking inside app connections. mitmproxy makes one the first time it starts.
+/// Wherebound only checks whether the user has trusted it, and has no code that trusts it for them.
+public enum SharingCertificate {
+    static let folder = "key-apps"
+    public static func file(in sharing: URL) -> URL { sharing.appendingPathComponent("\(folder)/mitmproxy-ca-cert.cer") }
+
+    public static func isTrusted(in sharing: URL) -> Bool {
+        guard let text = try? String(contentsOf: file(in: sharing), encoding: .utf8),
+              let der = Data(base64Encoded: text.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("-----") }.joined()),
+              let certificate = SecCertificateCreateWithData(nil, der as CFData) else { return false }
+        var trust: SecTrust?
+        guard SecTrustCreateWithCertificates(certificate, SecPolicyCreateBasicX509(), &trust) == errSecSuccess, let trust else { return false }
+        SecTrustSetNetworkFetchAllowed(trust, false)
+        return SecTrustEvaluateWithError(trust, nil)
     }
 }
 
@@ -212,7 +235,7 @@ public final class SharingProxy: @unchecked Sendable {
             p.executableURL = program
             p.arguments = try Self.arguments(part, folder: folder, script: script, port: Self.isFree(port) ? port : 0, apps: apps)
             p.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin", "TMPDIR": NSTemporaryDirectory(), "WHEREBOUND_POLICY": policyFile.path,
-                             "WHEREBOUND_PART": part == .apps ? "apps" : "sites", "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "en_US.UTF-8"]
+                             "WHEREBOUND_CERT": part == .apps && SharingCertificate.isTrusted(in: folder) ? "1" : "0", "WHEREBOUND_PART": part == .apps ? "apps" : "sites", "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "en_US.UTF-8"]
             p.standardInput = input; p.standardOutput = output; p.standardError = output
             partial = Data(); lastWords = ""
             output.fileHandleForReading.readabilityHandler = { [weak self] h in
@@ -235,7 +258,7 @@ public final class SharingProxy: @unchecked Sendable {
             guard !apps.isEmpty else { throw Failure.noApps }
             mode = ["--mode", "local:" + apps.map(\.path).joined(separator: ",")]
         }
-        return ["-q"] + mode + ["--set", "confdir=\(folder.appendingPathComponent(part == .apps ? "key-apps" : "key").path)", "-s", script.path]
+        return ["-q"] + mode + ["--set", "confdir=\(folder.appendingPathComponent(part == .apps ? SharingCertificate.folder : "key").path)", "-s", script.path]
     }
 
     /// mitmproxy ends when its input closes, which also happens if Wherebound crashes.

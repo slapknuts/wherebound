@@ -8,7 +8,9 @@ Runs in one of two ways:
   the choice the site saved, and stops requests to advertising and analytics companies that go
   beyond it. Only the picked sites and the listed companies are decrypted.
 - Apps (WHEREBOUND_PART=apps): for the Mac apps the user picked, it stops connections to companies
-  and places the user did not allow. It decrypts nothing: the name a connection asks for is enough.
+  and places the user did not allow. The name a connection asks for is enough, so it decrypts nothing.
+  Only if the user trusted a certificate for this (WHEREBOUND_CERT=1) and switched it on for an app,
+  it decrypts what that app sends to listed companies, to take personal details out.
 
 In both:
 - Wherebound starts this, writes the policy file and reads one JSON line per event from stdout.
@@ -220,6 +222,9 @@ class Filter:
         self.choices = {}
         self.apps = os.environ.get("WHEREBOUND_PART") == "apps"
         self.refused = set()
+        self.certificate = os.environ.get("WHEREBOUND_CERT") == "1"
+        self.inside = {}  # connections being decrypted: client id to (app, host)
+        self.declined = set()  # (app path, host) that does not accept the certificate
 
     def say(self, **event):
         print(json.dumps(event), flush=True)
@@ -247,7 +252,7 @@ class Filter:
             for a in p.get("apps", []):
                 if not set(a["allow"]) <= set(KINDS) or not all(isinstance(v, bool) for v in a["places"].values()):
                     raise ValueError("unknown kind")
-                apps.append({"name": a["name"], "path": a["path"], "allow": set(a["allow"]), "places": {k.lower(): v for k, v in a["places"].items()}})
+                apps.append({"name": a["name"], "path": a["path"], "allow": set(a["allow"]), "inspect": a.get("inspect") is True, "places": {k.lower(): v for k, v in a["places"].items()}})
             self.policy = {"apps": apps, "block": p["block"] is True, "personal": p["personal"] is True, "sites": sites, "companies": companies}
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             self.say(event="problem", text=f"The policy could not be read ({type(e).__name__}).")
@@ -290,9 +295,14 @@ class Filter:
         server = data.context.server.address
         if self.apps:
             host = data.client_hello.sni or (server[0] if server else "")
-            data.ignore_connection = self.app_may(data.context.client, host)
-            if not data.ignore_connection:
-                self.refused.add(data.context.client.id)
+            client = data.context.client
+            app = self.app_of(client, host)
+            if not self.app_may(app, host):
+                self.refused.add(client.id)
+            elif self.look_inside(app, host):
+                self.inside[client.id] = app, host.lower()
+            else:
+                data.ignore_connection = True
             return
         names = (data.client_hello.sni, server[0] if server else None)
         if not any(self.wanted(n) for n in names):
@@ -310,6 +320,14 @@ class Filter:
 
     def client_disconnected(self, client):
         self.refused.discard(client.id)
+        self.inside.pop(client.id, None)
+
+    def tls_failed_client(self, data):
+        """An app that only accepts its own certificates is left alone from now on."""
+        if found := self.inside.get(data.context.client.id):
+            app, host = found
+            self.declined.add((app["path"], host))
+            self.say(event="declined", app=app["name"], host=host)
 
     def program(self, client):
         """The path of the program behind a connection, as the Mac reported it."""
@@ -319,10 +337,22 @@ class Filter:
         except (KeyError, AttributeError):
             return ""
 
-    def app_may(self, client, host):
+    def app_of(self, client, host):
+        if not self.policy:
+            return None
+        path, apps = self.program(client), self.policy["apps"]
+        if not path and len(apps) == 1:
+            return apps[0]  # nothing else is being captured
+        if not path and self.company(host):
+            self.say(event="unknown", company=host, kind=self.company(host)[1])
+        return next((a for a in apps if path and a["path"] in path), None)
+
+    def look_inside(self, app, host):
+        return bool(app and app["inspect"] and self.certificate and self.policy["personal"] and self.company(host)
+                    and (app["path"], host.lower()) not in self.declined)
+
+    def app_may(self, app, host):
         """Whether the app may connect there. Says what was decided."""
-        path = self.program(client)
-        app = next((a for a in self.policy["apps"] if a["path"] in path), None) if self.policy else None
         if not app:
             return True
         host = host.lower().rstrip(".")
@@ -356,8 +386,17 @@ class Filter:
         if not self.policy:
             return
         r = flow.request
-        if self.apps:  # only unencrypted requests get here
-            if not self.app_may(flow.client_conn, r.pretty_host):
+        if self.apps:
+            app = self.app_of(flow.client_conn, r.pretty_host)
+            if flow.client_conn.id in self.inside:
+                # Judged when it connected. One connection can carry requests to more than one name.
+                if r.pretty_host.lower() != self.inside[flow.client_conn.id][1] and not self.app_may(app, r.pretty_host):
+                    return self.stop(flow)
+                n, readable = clean(r if self.policy["block"] else r.copy())
+                if n or not readable:
+                    action = ("cleaned" if self.policy["block"] else "details") if n else "unread"
+                    self.say(event="app", time=time.time(), app=app["name"], host=r.pretty_host, kind=(self.company(r.pretty_host) or (None, None))[1], why="set", action=action, details=n)
+            elif not self.app_may(app, r.pretty_host):
                 self.stop(flow)
             return
         own = under(r.pretty_host, self.policy["sites"])

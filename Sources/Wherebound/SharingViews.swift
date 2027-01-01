@@ -14,6 +14,8 @@ final class SharingModel: ObservableObject {
     @Published private(set) var log = SharingLog()
     @Published private(set) var browsers: [SharingBrowser] = []
     @Published private(set) var installed = true
+    /// Whether the user has trusted the certificate for looking inside app connections.
+    @Published private(set) var certificate = false
     @Published var problem: String?
     private let proxy: SharingProxy?
     /// Mac apps run through a second mitmproxy, so that one can fail or stop without the other.
@@ -46,6 +48,7 @@ final class SharingModel: ObservableObject {
         guard proxy != nil else { return }
         installed = SharingProxy.find() != nil
         browsers = SharingBrowser.find()
+        certificate = SharingCertificate.isTrusted(in: Paths.sharing)
     }
 
     func change(_ edit: (inout SharingPolicy) -> Void) {
@@ -305,7 +308,7 @@ struct AppSharingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Mac apps keep no privacy choice that Wherebound can read, so you set here what each app may send. mitmproxy sees where the app connects, and nothing is decrypted.")
+            Text("Mac apps keep no privacy choice that Wherebound can read, so you set here what each app may send. mitmproxy sees where the app connects, and decrypts nothing unless you set up a certificate for that.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             status
             if let p = sharing.appProblem { Label(p, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
@@ -355,6 +358,10 @@ struct AppSharingView: View {
                 }.labelsHidden().fixedSize()
                 Button { sharing.remove(a) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).accessibilityLabel("Remove \(a.name)")
             }
+            Toggle("Also look inside what it sends to listed companies, to take personal details out", isOn: Binding(get: { a.inspect }, set: { v in sharing.edit(a) { $0.inspect = v } }))
+                .disabled(!sharing.certificate)
+            if !sharing.certificate { Text("Off. This needs a certificate that is trusted on this Mac, and none is.").font(.caption).foregroundStyle(.secondary) }
+            if let d = sharing.appLog.declined[a.name], !d.isEmpty { Text("Does not accept the certificate, so left encrypted: \(d.sorted().joined(separator: ", "))").font(.caption).foregroundStyle(.secondary) }
             let rows = sharing.appLog.rows.filter { $0.site == a.name }.sorted { ($0.company, $1.last) < ($1.company, $0.last) }
             if rows.isEmpty { Text("No connections seen yet.").font(.callout).foregroundStyle(.secondary) }
             ForEach(rows) { r in

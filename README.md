@@ -132,16 +132,18 @@ If Wherebound or mitmproxy stops, the protected window has no connection instead
 
 Apps keep no privacy choice that others can read, so you set it: only necessary, or also analytics or advertising, and single destinations to always or never allow. This covers only the app you pick, unlike a block through LuLu.
 
-mitmproxy captures the apps you add with its own network extension, which macOS asks you to allow once. **Nothing is decrypted** and no certificate is needed: an encrypted connection names its destination when it opens, and that decides. Apps that refuse foreign certificates keep working for the same reason.
+mitmproxy captures the apps you add with its own network extension, which macOS asks you to allow once. **Nothing is decrypted** and no certificate is needed (one exception is below): an encrypted connection names its destination when it opens, and that decides. Apps that refuse foreign certificates keep working for the same reason.
 
 What it can't do:
-- It stops whole connections. It can't see or change what is inside one, so it can't take personal details out of what you allow.
+- Without a certificate it stops whole connections. It can't see or change what is inside one, so it can't take personal details out of what you allow.
 - If an app sends usage data to its maker's own servers, that looks like the app's normal traffic.
 - Apps that hide the name (Encrypted Client Hello) or use their own protocols are judged by address or let through.
 - The stopped company can see that this Mac tried to connect, but gets no data.
 - Safari and apps with built-in web pages share one system process, so they can only be handled together.
 - If Wherebound or mitmproxy stops, the apps connect directly again, without these rules.
 - Captured connections show up in Wherebound and LuLu as mitmdump, so LuLu's own rules for that app don't apply meanwhile.
+
+**Looking inside (prepared, off):** taking personal details out of what an app may send needs a certificate that your whole account trusts. Wherebound has no button that sets this up. mitmproxy makes an unused certificate when it starts, and it does nothing unless you trust it yourself. If you do, a switch appears for each app, and only its connections to listed companies are decrypted. Anyone who got that certificate's key could then fake secure sites to your apps. An app that refuses the certificate fails once, and is then left encrypted.
 
 ## Saved history
 

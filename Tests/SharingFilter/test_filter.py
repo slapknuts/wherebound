@@ -197,8 +197,8 @@ class Apps(Base):
         self.filter.program = lambda client: self.path
         self.path = "/Applications/Notes Plus.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper"
 
-    def rule(self, allow=(), block=True, **places):
-        self.policy(block=block, apps=[{"name": "Notes Plus", "path": "/Applications/Notes Plus.app/", "allow": list(allow),
+    def rule(self, allow=(), block=True, inspect=False, **places):
+        self.policy(block=block, apps=[{"name": "Notes Plus", "path": "/Applications/Notes Plus.app/", "allow": list(allow), "inspect": inspect,
                                         "places": {k.replace("_", "."): v for k, v in places.items()}}])
 
     def hello(self, sni, address="192.0.2.1"):
@@ -208,9 +208,11 @@ class Apps(Base):
         self.filter.tls_clienthello(d)
         self.filter.tls_start_client(d)
         self.filter.quic_start_client(d)
-        self.assertEqual(d.ignore_connection, d.ssl_conn == "made", "passed on untouched, or ended. Never decrypted.")
+        self.decrypted = not d.ignore_connection and d.ssl_conn == "made"
+        self.assertFalse(d.ignore_connection and d.ssl_conn != "made")
         self.assertEqual(d.settings, d.ssl_conn)
-        return d.ignore_connection
+        self.data = d
+        return d.ssl_conn == "made"
 
     def test_only_necessary(self):
         self.assertFalse(self.hello("o1.ingest.sentry.io"))
@@ -233,9 +235,29 @@ class Apps(Base):
         self.assertEqual(self.last()["action"], "over")
         self.rule()
         n = len(self.events)
-        for self.path in ("/Applications/Other.app/Contents/MacOS/Other", ""):
-            self.assertTrue(self.hello("sentry.io"))
+        self.path = "/Applications/Other.app/Contents/MacOS/Other"
+        self.assertTrue(self.hello("sentry.io"))
         self.assertEqual(len(self.events), n)
+        self.path = ""
+        self.assertFalse(self.hello("sentry.io"), "only one app is captured, so it must be that one")
+
+    def test_decrypts_only_with_certificate_and_switch_and_listed_company(self):
+        for certificate, inspect, host, expected in [(True, True, "api.segment.io", True), (False, True, "api.segment.io", False),
+                                                     (True, False, "api.segment.io", False), (True, True, "sync.example.com", False)]:
+            self.rule(allow=["analytics"], inspect=inspect)
+            self.filter.certificate = certificate
+            self.assertTrue(self.hello(host))
+            self.assertEqual(self.decrypted, expected, (certificate, inspect, host))
+
+    def test_an_app_that_declines_the_certificate_is_left_alone(self):
+        self.rule(allow=["analytics"], inspect=True)
+        self.filter.certificate = True
+        self.hello("api.segment.io")
+        self.assertTrue(self.decrypted)
+        self.filter.tls_failed_client(self.data)
+        self.assertEqual(self.last(), {"event": "declined", "app": "Notes Plus", "host": "api.segment.io"})
+        self.hello("api.segment.io")
+        self.assertFalse(self.decrypted)
 
     def test_no_name_falls_back_to_the_address(self):
         self.rule(**{"192_0_2_1": False})

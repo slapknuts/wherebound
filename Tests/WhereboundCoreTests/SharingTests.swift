@@ -50,6 +50,14 @@ final class SharingTests: XCTestCase {
         XCTAssertTrue(b[0].arguments(port: 5, key: "k=", folder: folder).contains("--ignore-certificate-errors-spki-list=k="))
     }
 
+    func testNoCertificateIsNotTrusted() throws {
+        XCTAssertFalse(SharingCertificate.isTrusted(in: folder))
+        let f = SharingCertificate.file(in: folder)
+        try FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".write(to: f, atomically: true, encoding: .utf8)
+        XCTAssertFalse(SharingCertificate.isTrusted(in: folder))
+    }
+
     func testApps() throws {
         XCTAssertNil(SharingApp(AppIdentity(name: "x", bundlePath: nil, executablePath: nil)))
         XCTAssertNil(SharingApp(AppIdentity(name: "x", bundlePath: "/Applications/a,b.app", executablePath: nil)), "a comma would name a second app")
