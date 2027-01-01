@@ -28,3 +28,15 @@ Redistribution and use in source and binary forms, with or without modification,
 - Neither the name of FoxIO nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## Programs Wherebound works with
+
+These are separate projects. You install them yourself, and none of their code is in Wherebound.
+
+| Program | By | License | What Wherebound uses it for |
+|---|---|---|---|
+| [LuLu](https://github.com/objective-see/LuLu) | Objective-See | GPL-3.0 | Blocks the destinations in Wherebound's list |
+| [Pi-hole](https://github.com/pi-hole/pi-hole) | Pi-hole, LLC | EUPL | Blocks names for the whole network |
+| [Ollama](https://github.com/ollama/ollama) | Ollama | MIT | Runs the local model that explains a connection |
+| [Little Snitch](https://www.obdev.at/products/littlesnitch/) | Objective Development | Commercial | Reads the rule files Wherebound exports |
+| [Aegida](https://github.com/slapknuts/aegida) | slapknuts | GPL-3.0-or-later | Receives "worth a look" items, if you connect it |
